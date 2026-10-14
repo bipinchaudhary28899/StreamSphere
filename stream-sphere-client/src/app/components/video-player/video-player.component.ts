@@ -10,6 +10,7 @@ import { Subscription } from 'rxjs';
 import { VideoService } from '../../services/video.service';
 import { CommentSectionComponent } from '../comment-section/comment-section.component';
 import { VideoCardComponent } from '../video-card/video-card.component';
+import { AskPanelComponent } from '../ask-panel/ask-panel.component';
 import Hls from 'hls.js';
 
 @Component({
@@ -21,6 +22,7 @@ import Hls from 'hls.js';
     MatTooltipModule,
     CommentSectionComponent,
     VideoCardComponent,
+    AskPanelComponent,
   ],
   templateUrl: './video-player.component.html',
   styleUrls: ['./video-player.component.css'],
@@ -48,6 +50,8 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   /** Video id currently on screen; the component is reused across /video/:id. */
   private currentVideoId: string | null = null;
   private subs = new Subscription();
+  /** From ?t=<seconds> (links out of Ask): applied once the video has metadata. */
+  private pendingSeekSec: number | null = null;
 
   /** True once HLS has been attached for the current hlsUrl, so the background
    *  API refresh does not tear down and restart a player that is already going. */
@@ -125,6 +129,15 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
     this.subs.add(
       this.route.paramMap.subscribe(params => this.openVideo(params.get('id'))),
     );
+    // A new ?t= on the video already open (openVideo covers a newly opened one)
+    this.subs.add(
+      this.route.queryParamMap.subscribe(query => {
+        const t = readStartTime(query.get('t'));
+        if (t === null) return;
+        this.pendingSeekSec = t;
+        this.applyPendingSeek();
+      }),
+    );
   }
 
   ngOnDestroy(): void {
@@ -147,6 +160,8 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
     if (videoId === this.currentVideoId) return;
     if (this.currentVideoId !== null) this.resetForNewVideo();
     this.currentVideoId = videoId;
+    // Read after the reset: the query observable may have fired before it
+    this.pendingSeekSec = readStartTime(this.route.snapshot.queryParamMap.get('t'));
 
     // When we arrived from a feed card the whole video object — hlsUrl included
     // — was handed over in router state. Start playback off that immediately;
@@ -185,6 +200,7 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
     this.currentTime = this.duration = this.bufferedEnd = 0;
     this.descOpen = this.aiSummaryOpen = false;
     this.descOverflows = this.aiOverflows = false;
+    this.pendingSeekSec = null;
     this.showSettingsMenu = false;
     this.controlsVisible = true;
     this.upNext = [];
@@ -646,6 +662,27 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   onLoadedMetadata(): void {
     const v = this.videoRef?.nativeElement;
     if (v) this.duration = v.duration;
+    this.applyPendingSeek();
+  }
+
+  /** Jump to a moment cited by Ask, and bring the player into view. */
+  seekTo(seconds: number): void {
+    const v = this.videoRef?.nativeElement;
+    if (!v) return;
+    v.currentTime = isFinite(v.duration) ? Math.min(Math.max(0, seconds), v.duration) : Math.max(0, seconds);
+    this.currentTime = v.currentTime;
+    v.play().catch(() => {});
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.playerContainerRef?.nativeElement.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+  }
+
+  private applyPendingSeek(): void {
+    const v = this.videoRef?.nativeElement;
+    // readyState 1 = HAVE_METADATA: before that, currentTime can't be set reliably
+    if (this.pendingSeekSec === null || !v || v.readyState < 1) return;
+    v.currentTime = isFinite(v.duration) ? Math.min(this.pendingSeekSec, v.duration) : this.pendingSeekSec;
+    this.currentTime = v.currentTime;
+    this.pendingSeekSec = null;
   }
 
   onVolumeChange(): void {
@@ -916,4 +953,11 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   }
 
   creatorAvatarFailed = false;
+}
+
+/** ?t=<seconds> → a start time, or null when absent or not a valid number. */
+function readStartTime(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null;
+  const t = Number(value);
+  return Number.isFinite(t) && t >= 0 ? t : null;
 }

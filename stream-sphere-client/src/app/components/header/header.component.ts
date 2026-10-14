@@ -238,6 +238,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     return 'Upload a video';
   }
   navigateToHistory(): void { this.router.navigate(['/history']); this.closeSearch(); }
+  navigateToAsk():     void { this.router.navigate(['/ask']); this.closeSearch(); }
 
   /** Logo on the home page resets filters and scrolls to the top. */
   onBrandClick(): void {

@@ -14,6 +14,7 @@ import { authenticateJWT }        from '../services/auth.service';
 import { WatchHistoryController } from '../controllers/watchHistory.controller';
 import { adminStatsController }   from '../controllers/admin.controller';
 import { hlsWebhookController }   from '../controllers/hlsWebhook.controller';
+import { askController }          from '../controllers/ask.controller';
 import {
   getProfileController,
   createProfileImageUploadController,
@@ -22,7 +23,7 @@ import {
 import { Video }                  from '../models/video';
 
 import { validate }        from '../middleware/validate.middleware';
-import { authLimiter, uploadLimiter, writeLimiter, profileImageLimiter } from '../middleware/rateLimiter.middleware';
+import { authLimiter, uploadLimiter, writeLimiter, profileImageLimiter, askLimiter } from '../middleware/rateLimiter.middleware';
 import { statsMiddleware } from '../middleware/stats.middleware';
 
 import {
@@ -40,6 +41,7 @@ import {
   abortMultipartSchema,
   profileImageUploadSchema,
   updateProfileSchema,
+  askSchema,
 } from '../validators/schemas';
 
 const router: Router          = express.Router();
@@ -249,6 +251,16 @@ router.patch('/profile',
   writeLimiter,
   validate(updateProfileSchema),
   wrap(updateProfileController),
+);
+
+// POST /api/ask — answer a question from video transcripts (RAG), across all
+// videos or, with videoId, one video
+router.post(
+  '/ask',
+  authenticateJWT,
+  askLimiter,
+  validate(askSchema),
+  wrap(askController),
 );
 
 // POST /api/internal/hls-complete — called by Lambda after transcoding + AI

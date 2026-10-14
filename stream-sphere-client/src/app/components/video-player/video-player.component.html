@@ -312,6 +312,11 @@
             {{ aiSummaryOpen ? 'Show less' : 'Show more' }}
           </button>
         </section>
+
+        <!-- ── Ask ────────────────────────────────────────────────────── -->
+        <app-ask-panel *ngIf="video.status === 'ready'"
+                       [videoId]="video._id"
+                       (seek)="seekTo($event)"></app-ask-panel>
       </div>
 
       <!-- ── Comments ─────────────────────────────────────────────────── -->

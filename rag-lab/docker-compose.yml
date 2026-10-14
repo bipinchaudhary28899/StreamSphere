@@ -1,0 +1,23 @@
+# Local Postgres + pgvector for the RAG lab. Bound to 127.0.0.1:5433 so it never
+# collides with a Postgres you may already run on 5432.
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ragdata:/var/lib/postgresql/data
+      # Runs only when the volume is empty, i.e. on first start or after db:reset
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  ragdata:

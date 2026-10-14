@@ -51,6 +51,14 @@ export const routes: Routes = [
   canActivate: [AuthGuard]
 },
 
+  // Ask across all videos. Not guarded: signed-out visitors see a sign-in nudge
+  {
+    path: 'ask',
+    loadComponent: () =>
+      import('./components/ask-page/ask-page.component')
+        .then(c => c.AskPageComponent)
+  },
+
   {
     path: 'admin',
     loadComponent: () =>

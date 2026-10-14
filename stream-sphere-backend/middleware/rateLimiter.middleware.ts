@@ -41,3 +41,12 @@ export const globalLimiter = rateLimit({
   legacyHeaders: false,
   message: jsonMessage('Too many requests from this IP — please try again in 15 minutes.'),
 });
+
+// Each ask costs an embedding and usually an LLM call (daily cap in ask.controller)
+export const askLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: jsonMessage('Too many questions — please wait a minute and try again.'),
+});

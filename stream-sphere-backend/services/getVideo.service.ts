@@ -4,6 +4,7 @@ import { Video } from '../models/video';
 import { User } from '../models/user';
 import { S3Client, DeleteObjectCommand, ListObjectsV2Command, DeleteObjectsCommand } from '@aws-sdk/client-s3';
 import { redisService, CK, TTL } from './redis.service';
+import { ragService } from './rag.service';
 
 async function populateUserImages(videos: any[]): Promise<any[]> {
   if (!videos.length) return videos;
@@ -260,9 +261,34 @@ export class VideoService {
           },
         }));
       }
+
+      // ── Delete "Ask" material (rag/<uuid>/: transcript + snapshots) ───────
+      // Non-fatal: older videos have none, and a missing permission on rag/
+      // must not stop the video itself from being deleted.
+      try {
+        const ragListed = await s3.send(new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: `rag/${uuidMatch[1]}/`,
+        }));
+        if (ragListed.Contents && ragListed.Contents.length > 0) {
+          await s3.send(new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: {
+              Objects: ragListed.Contents.map(obj => ({ Key: obj.Key! })),
+              Quiet: true,
+            },
+          }));
+        }
+      } catch (err: any) {
+        console.warn(`[deleteVideo] rag/ cleanup failed for ${videoId}:`, err?.message ?? err);
+      }
     }
 
     await Video.findByIdAndDelete(videoId);
+
+    // Its transcript chunks too, so "Ask" can't answer from a deleted video
+    await ragService.deleteVideoChunks(videoId).catch((err: any) =>
+      console.warn(`[deleteVideo] RAG chunk cleanup failed for ${videoId}:`, err?.message ?? err));
 
     // Bust all feed caches for this video's category + all-feed
     await Promise.all([

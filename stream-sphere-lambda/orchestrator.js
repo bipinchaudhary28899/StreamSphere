@@ -36,8 +36,12 @@
  *   RENDITION_WORKER_FUNCTION_NAME  — ARN or name of the rendition worker Lambda
  *   AI_WORKER_FUNCTION_NAME         — ARN or name of the AI worker Lambda
  *
+ * Optional:
+ *   RAG_INDEXER_FUNCTION_NAME       — ARN or name of the RAG indexer Lambda. Unset → videos
+ *                                     publish as before and are simply not indexed for "Ask".
+ *
  * IAM: the orchestrator's execution role needs:
- *   lambda:InvokeFunction on the two worker function ARNs
+ *   lambda:InvokeFunction on the worker function ARNs (and the RAG indexer's)
  */
 
 const { LambdaClient, InvokeCommand }                     = require('@aws-sdk/client-lambda');
@@ -54,6 +58,7 @@ const HLS_WEBHOOK_SECRET = process.env.HLS_WEBHOOK_SECRET;
 // so you don't have to redeploy to point at a renamed function.
 const RENDITION_WORKER_FN = process.env.RENDITION_WORKER_FUNCTION_NAME;
 const AI_WORKER_FN        = process.env.AI_WORKER_FUNCTION_NAME;
+const RAG_INDEXER_FN      = process.env.RAG_INDEXER_FUNCTION_NAME;
 
 // ── Rendition definitions ─────────────────────────────────────────────────────
 // Single source of truth — determines both which workers are invoked AND
@@ -215,7 +220,7 @@ exports.handler = async (event) => {
   const { aiSummary, category } = aiResult;
 
   console.log(`[ORCH] Calling backend webhook — category="${category}"…`);
-  await axios.post(
+  const { data: published } = await axios.post(
     `${BACKEND_URL}/api/internal/hls-complete`,
     { rawS3Key: rawKey, masterHlsUrl, previewUrl, thumbnailUrl, category, aiSummary, timingMs },
     {
@@ -223,6 +228,26 @@ exports.handler = async (event) => {
       timeout: 15000,
     },
   );
+
+  // ── Index the transcript for "Ask" — queued, off the publish path ─────────
+  // InvocationType 'Event' returns once Lambda has queued the event. The
+  // indexer's own failures are retried by Lambda and never affect publishing.
+  if (RAG_INDEXER_FN && published?.videoId) {
+    try {
+      await lambdaClient.send(new InvokeCommand({
+        FunctionName:   RAG_INDEXER_FN,
+        InvocationType: 'Event',
+        Payload:        Buffer.from(JSON.stringify({
+          videoId: String(published.videoId),
+          uuid,
+          title:   aiResult.title ?? '',
+        })),
+      }));
+      console.log(`[ORCH] Queued RAG indexing for video ${published.videoId}`);
+    } catch (err) {
+      console.warn(`[ORCH] RAG indexer invoke failed (non-fatal): ${err.message}`);
+    }
+  }
 
   // ── Delete raw source file — storage cleanup ──────────────────────────────
   // The raw upload is only needed during transcoding. Once master.m3u8 is live

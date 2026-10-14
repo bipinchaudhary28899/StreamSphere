@@ -231,3 +231,16 @@ export const updateProfileSchema = z.object({
     })
     .refine(body => body.avatar || body.banner, { message: 'Nothing to update' }),
 });
+
+// ── Ask (RAG) ─────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/ask
+ * Body: { question, videoId? } — videoId scopes the question to one video
+ */
+export const askSchema = z.object({
+  body: z.object({
+    question: nonEmptyString('Question', 500),
+    videoId:  mongoId.optional(),
+  }),
+});

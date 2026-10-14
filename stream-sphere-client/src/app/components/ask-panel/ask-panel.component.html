@@ -1,0 +1,76 @@
+<section class="ap" aria-labelledby="ap-title">
+  <header class="ap-head">
+    <span class="ss-badge ss-badge--ai"><mat-icon>auto_awesome</mat-icon>Ask</span>
+    <h2 id="ap-title" class="ap-title">{{ videoId ? 'Ask about this video' : 'Ask across all videos' }}</h2>
+  </header>
+
+  <ng-container *ngIf="isLoggedIn; else signInNudge">
+    <form class="ap-form" (ngSubmit)="submit()">
+      <label class="ss-sr-only" for="ap-question">Your question</label>
+      <input id="ap-question"
+             class="ap-input"
+             type="text"
+             name="question"
+             autocomplete="off"
+             [(ngModel)]="question"
+             [maxlength]="maxLength"
+             [disabled]="asking"
+             [placeholder]="videoId ? 'What would you like to know about this video?' : 'Ask about anything said in a video'">
+      <!-- Empty: only aria-disabled. A truly disabled button blocks Enter-to-submit,
+           and with coalesced change detection it can lag the typed text by a frame. -->
+      <button type="submit"
+              class="ss-btn ss-btn--primary ss-btn--sm"
+              [disabled]="asking"
+              [attr.aria-disabled]="!question.trim() ? 'true' : null">
+        <mat-icon>send</mat-icon>Ask
+      </button>
+    </form>
+
+    <p class="ap-status" *ngIf="asking" role="status">
+      <span class="ss-spinner ss-spinner--sm" aria-hidden="true"></span>
+      Searching {{ videoId ? 'the transcript' : 'video transcripts' }}…
+    </p>
+
+    <p class="ap-error" *ngIf="error" role="alert">
+      <mat-icon>error_outline</mat-icon><span>{{ error }}</span>
+    </p>
+
+    <div class="ap-result" *ngIf="result" aria-live="polite">
+      <p class="ap-answer" [class.is-empty]="result.status !== 'answered'">
+        <mat-icon *ngIf="result.status !== 'answered'" class="ap-empty-icon">
+          {{ result.status === 'not_indexed' ? 'hourglass_empty' : 'search_off' }}
+        </mat-icon>
+        <ng-container *ngFor="let part of parts">
+          <button *ngIf="part.source as s; else plainText"
+                  type="button"
+                  class="ap-cite"
+                  [attr.aria-label]="'Play ' + s.title + ' from ' + formatTime(s.startSec)"
+                  (click)="open(s)">{{ formatTime(s.startSec) }}</button>
+          <ng-template #plainText>{{ part.text }}</ng-template>
+        </ng-container>
+      </p>
+
+      <ul class="ap-sources" *ngIf="result.sources.length" aria-label="Sources">
+        <li *ngFor="let s of result.sources">
+          <button type="button" class="ap-source" (click)="open(s)">
+            <img *ngIf="!videoId && s.thumbnailUrl" class="ap-source-thumb" [src]="s.thumbnailUrl" alt="" loading="lazy">
+            <mat-icon *ngIf="videoId" class="ap-source-icon">play_circle</mat-icon>
+            <span class="ap-source-text">
+              <span class="ap-source-title" *ngIf="!videoId">{{ s.title }}</span>
+              <span class="ap-source-time">{{ formatTime(s.startSec) }}–{{ formatTime(s.endSec) }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+
+      <p class="ap-note">Answers come from what's said in {{ videoId ? 'this video' : 'videos' }} and can be wrong.</p>
+    </div>
+  </ng-container>
+
+  <ng-template #signInNudge>
+    <div class="ap-nudge">
+      <mat-icon>lock</mat-icon>
+      <span>Sign in to ask questions about {{ videoId ? 'this video' : 'videos' }}.</span>
+    </div>
+  </ng-template>
+</section>

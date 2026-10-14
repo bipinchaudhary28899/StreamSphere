@@ -40,6 +40,14 @@
     </span>
     <span class="nav-label">{{ uploadNavLabel }}</span>
   </a>
+  <a routerLink="/ask"
+     routerLinkActive="active"
+     #askLink="routerLinkActive"
+     [attr.aria-current]="askLink.isActive ? 'page' : null"
+     class="nav-item">
+    <span class="nav-icon"><mat-icon>question_answer</mat-icon></span>
+    <span class="nav-label">Ask</span>
+  </a>
   <a routerLink="/user-profile"
      routerLinkActive="active"
      #profileLink="routerLinkActive"

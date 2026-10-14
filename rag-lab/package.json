@@ -1,0 +1,21 @@
+{
+  "name": "stream-sphere-rag-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 0: RAG over a video on your machine: transcribe, chunk, embed, store in pgvector, ask",
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "db:psql": "docker compose exec db psql -U rag -d rag",
+    "db:check": "node --env-file=../stream-sphere-backend/.env check-db.js",
+    "test": "node --test ../stream-sphere-lambda/rag/chunk.test.js",
+    "transcribe": "node --env-file-if-exists=.env transcribe.js",
+    "ingest": "node --env-file-if-exists=.env ingest.js",
+    "ask": "node --env-file-if-exists=.env ask.js"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}
